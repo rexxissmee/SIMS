@@ -1,0 +1,371 @@
+@model SIMS.Models.ViewModels.ProfileViewModel
+@{
+    ViewData["Title"] = "Profile";
+}
+
+<div class="row">
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-user"></i> Profile Information</h5>
+            </div>
+            <div class="card-body text-center">
+                <div class="user-avatar mb-4 position-relative">
+                    @if (!string.IsNullOrEmpty(Model.Avatar))
+                    {
+                        <img src="@Model.Avatar" alt="Avatar" class="rounded-circle avatar-image" width="150" height="150" id="avatarPreview">
+                    }
+                    else
+                    {
+                        <i class="fas fa-user-circle avatar-placeholder" style="font-size: 150px; color: var(--primary-orange);" id="avatarPlaceholder"></i>
+                    }
+                    <div class="avatar-overlay">
+                        <label for="avatarUpload" class="avatar-upload-btn">
+                            <i class="fas fa-camera"></i>
+                        </label>
+                        <input type="file" id="avatarUpload" name="avatar" accept="image/*" class="d-none">
+                    </div>
+                </div>
+                <h4 class="card-title justify-content-center">@Model.Name</h4>
+                <p class="text-muted text-capitalize">@Model.Role</p>
+                @if (!string.IsNullOrEmpty(Model.StudentCode))
+                {
+                    <span class="badge bg-info mb-2">@Model.StudentCode</span>
+                }
+                @if (!string.IsNullOrEmpty(Model.MajorName))
+                {
+                    <span class="badge bg-primary">@Model.MajorName</span>
+                }
+                @if (!string.IsNullOrEmpty(Model.DepartmentName))
+                {
+                    <span class="badge bg-secondary">@Model.DepartmentName</span>
+                }
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5><i class="fas fa-info-circle"></i> Personal Details</h5>
+                <button class="btn btn-primary btn-sm" id="editProfileBtn">
+                    <i class="fas fa-edit"></i> Edit Profile
+                </button>
+            </div>
+            <div class="card-body">
+                <form id="profileForm" class="no-auto-validate">
+                    <div class="row mb-3">
+                        <label class="col-md-3 col-form-label"><strong><i class="fas fa-user text-primary"></i> Name:</strong></label>
+                        <div class="col-md-9">
+                            <input type="text" class="form-control profile-field" id="Name" name="Name" value="@Model.Name" readonly>
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <label class="col-md-3 col-form-label"><strong><i class="fas fa-envelope text-primary"></i> Email:</strong></label>
+                        <div class="col-md-9">
+                            <input type="email" class="form-control profile-field" id="Email" name="Email" value="@Model.Email" readonly>                        </div>
+                        </div>
+                    
+                    @if (!string.IsNullOrEmpty(Model.StudentCode))
+                    {
+                        <div class="row mb-3">
+                            <label class="col-md-3 col-form-label"><strong><i class="fas fa-id-card text-info"></i> Student Code:</strong></label>
+                            <div class="col-md-9">
+                                <div class="form-control bg-light">
+                                    <text>@Model.StudentCode</text>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                    
+                    <div class="row mb-3">
+                        <label class="col-md-3 col-form-label"><strong><i class="fas fa-phone text-success"></i> Phone:</strong></label>
+                        <div class="col-md-9">
+                            <input type="tel" class="form-control profile-field" id="Phone" name="Phone" value="@Model.Phone" readonly>
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <label class="col-md-3 col-form-label"><strong><i class="fas fa-birthday-cake text-warning"></i> Date of Birth:</strong></label>
+                        <div class="col-md-9">
+                            <input type="date" class="form-control profile-field" id="DateOfBirth" name="DateOfBirth" 
+                                   value="@(Model.DateOfBirth?.ToString("yyyy-MM-dd"))" readonly>
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <label class="col-md-3 col-form-label"><strong><i class="fas fa-venus-mars text-info"></i> Gender:</strong></label>
+                        <div class="col-md-9">
+                            <select class="form-select profile-field" id="Gender" name="Gender" disabled>
+                                <option value="">Not specified</option>
+                                <option value="Male" selected="@(Model.Gender == "Male")">Male</option>
+                                <option value="Female" selected="@(Model.Gender == "Female")">Female</option>
+                                <option value="Other" selected="@(Model.Gender == "Other")">Other</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <label class="col-md-3 col-form-label"><strong><i class="fas fa-map-marker-alt text-danger"></i> Address:</strong></label>
+                        <div class="col-md-9">
+                            <textarea class="form-control profile-field" id="Address" name="Address" rows="3" readonly>@Model.Address</textarea>
+                        </div>
+                    </div>
+                    
+                    <div class="row mt-4 d-none" id="saveButtons">
+                        <div class="col-md-12 text-end">
+                            <button type="button" class="btn btn-secondary" id="cancelBtn">
+                                <i class="fas fa-times"></i> Cancel
+                            </button>
+                            <button type="submit" class="btn btn-primary" id="saveBtn">
+                                <i class="fas fa-save"></i> Save Changes
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        @if (Model.Role.ToLower() == "student" || Model.Role.ToLower() == "lecturer")
+        {
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h5><i class="fas fa-lock"></i> Change Password</h5>
+                </div>
+                <div class="card-body">
+                    <form id="passwordForm" class="no-auto-validate">
+                        <div class="row mb-3">
+                            <label class="col-md-4 col-form-label"><strong><i class="fas fa-key text-warning"></i> Current Password:</strong></label>
+                            <div class="col-md-8">
+                                <input type="password" class="form-control" id="CurrentPassword" name="CurrentPassword" required>
+                            </div>
+                        </div>
+                        
+                        <div class="row mb-3">
+                            <label class="col-md-4 col-form-label"><strong><i class="fas fa-lock text-success"></i> New Password:</strong></label>
+                            <div class="col-md-8">
+                                <input type="password" class="form-control" id="NewPassword" name="NewPassword" 
+                                       pattern=".{6,}" title="Password must be at least 6 characters long" required>
+                                <div class="form-text">Password must be at least 6 characters long.</div>
+                            </div>
+                        </div>
+                        
+                        <div class="row mb-3">
+                            <label class="col-md-4 col-form-label"><strong><i class="fas fa-lock text-info"></i> Confirm New Password:</strong></label>
+                            <div class="col-md-8">
+                                <input type="password" class="form-control" id="ConfirmPassword" name="ConfirmPassword" required>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-12 text-end">
+                                <button type="submit" class="btn btn-warning" id="changePasswordBtn">
+                                    <i class="fas fa-save"></i> Change Password
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    let isEditing = false;
+    
+    // Prevent automatic validation on profile fields
+    $('.profile-field, #profileForm .form-control').on('focus blur change input', function(e) {
+        if (!isEditing) {
+            $(this).removeClass('is-valid is-invalid');
+        }
+    });
+    
+    $('#editProfileBtn').on('click', function() {
+        if (!isEditing) {
+            // Enable editing
+            $('.profile-field').prop('readonly', false).prop('disabled', false);
+            $('#Gender').prop('disabled', false);
+            $('#saveButtons').removeClass('d-none');
+            $(this).html('<i class="fas fa-times"></i> Cancel Edit');
+            isEditing = true;
+        } else {
+            // Cancel editing
+            location.reload();
+        }
+    });
+    
+    $('#cancelBtn').on('click', function() {
+        location.reload();
+    });
+    
+    // Avatar Upload Preview
+    $('#avatarUpload').on('change', function(e) {
+        const file = e.target.files[0];
+        if (file) {
+            // Validate file type
+            if (!file.type.startsWith('image/')) {
+                showToast('Please select a valid image file.', 'danger');
+                return;
+            }
+            
+            // Validate file size (max 5MB)
+            if (file.size > 5 * 1024 * 1024) {
+                showToast('Image size must be less than 5MB.', 'danger');
+                return;
+            }
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const imageUrl = e.target.result;
+                
+                // Hide placeholder and show image
+                $('#avatarPlaceholder').hide();
+                $('#avatarPreview').attr('src', imageUrl).show();
+                
+                // Upload image immediately
+                uploadAvatar(file);
+            };
+            reader.readAsDataURL(file);
+        }
+    });
+    
+    function uploadAvatar(file) {
+        const formData = new FormData();
+        formData.append('avatar', file);
+        
+        // Show loading indicator
+        $('.avatar-overlay').html('<i class="fas fa-spinner fa-spin text-white"></i>');
+        
+        $.ajax({
+            url: '@Url.Action("UploadAvatar", "Account")',
+            type: 'POST',
+            data: formData,
+            processData: false,
+            contentType: false,
+            success: function(response) {
+                if (response.success) {
+                    // Update avatar URL in preview
+                    $('#avatarPreview').attr('src', response.avatarUrl);
+                    
+                    // Update avatar in header/sidebar if exists
+                    $('.user-avatar img, .sidebar .user-avatar img').attr('src', response.avatarUrl);
+                    
+                    // Reset file input to allow selecting the same file again
+                    $('#avatarUpload').val('');
+                    
+                    // Show success indicator
+                    $('.avatar-overlay').html('<i class="fas fa-check text-success"></i>');
+                    setTimeout(() => {
+                        $('.avatar-overlay').html('<label for="avatarUpload" class="avatar-upload-btn"><i class="fas fa-camera"></i></label>');
+                    }, 2000);
+                    
+                    // Show success toast
+                    showToast('Avatar updated successfully!', 'success');
+                } else {
+                    showToast('Error: ' + response.message, 'danger');
+                    // Reset file input to allow selecting the same file again
+                    $('#avatarUpload').val('');
+                    $('.avatar-overlay').html('<label for="avatarUpload" class="avatar-upload-btn"><i class="fas fa-camera"></i></label>');
+                }
+            },
+            error: function() {
+                showToast('Error uploading avatar. Please try again.', 'danger');
+                // Reset file input to allow selecting the same file again
+                $('#avatarUpload').val('');
+                $('.avatar-overlay').html('<label for="avatarUpload" class="avatar-upload-btn"><i class="fas fa-camera"></i></label>');
+            }
+        });
+    }
+    
+    $('#profileForm').on('submit', function(e) {
+        e.preventDefault();
+        
+        const data = {
+            Name: $('#Name').val(),
+            Email: $('#Email').val(),
+            Phone: $('#Phone').val() || null,
+            StudentCode: $('#StudentCode').val() || null,
+            DateOfBirth: $('#DateOfBirth').val() ? new Date($('#DateOfBirth').val()).toISOString() : null,
+            Gender: $('#Gender').val() || null,
+            Address: $('#Address').val() || null
+        };
+        
+        // Show loading
+        $('#saveBtn').prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Saving...');
+        
+        $.ajax({
+            url: '@Url.Action("UpdateProfile", "Account")',
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify(data),
+            success: function(response) {
+                if (response.success) {
+                    showToast('Profile updated successfully!', 'success');
+                    location.reload();
+                } else {
+                    showToast('Error: ' + response.message, 'danger');
+                    $('#saveBtn').prop('disabled', false).html('<i class="fas fa-save"></i> Save Changes');
+                }
+            },
+            error: function() {
+                showToast('Error updating profile. Please try again.', 'danger');
+                $('#saveBtn').prop('disabled', false).html('<i class="fas fa-save"></i> Save Changes');
+            }
+        });
+    });
+
+    // Password change form submission
+    $('#passwordForm').on('submit', function(e) {
+        e.preventDefault();
+        
+        const currentPassword = $('#CurrentPassword').val();
+        const newPassword = $('#NewPassword').val();
+        const confirmPassword = $('#ConfirmPassword').val();
+        
+        // Validate passwords
+        if (!currentPassword || !newPassword || !confirmPassword) {
+            showToast('Please fill in all password fields.', 'warning');
+            return;
+        }
+        
+        if (newPassword !== confirmPassword) {
+            showToast('New password and confirmation do not match.', 'warning');
+            return;
+        }
+        
+        if (newPassword.length < 6) {
+            showToast('New password must be at least 6 characters long.', 'warning');
+            return;
+        }
+        
+        // Disable button and show loading
+        $('#changePasswordBtn').prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Changing...');
+        
+        $.ajax({
+            url: '@Url.Action("ChangePassword", "Account")',
+            type: 'POST',
+            data: {
+                CurrentPassword: currentPassword,
+                NewPassword: newPassword,
+                ConfirmPassword: confirmPassword
+            },
+            success: function(response) {
+                if (response.success) {
+                    showToast('Password changed successfully!', 'success');
+                    $('#passwordForm')[0].reset();
+                } else {
+                    showToast('Error: ' + response.message, 'danger');
+                }
+                $('#changePasswordBtn').prop('disabled', false).html('<i class="fas fa-save"></i> Change Password');
+            },
+            error: function() {
+                showToast('Error changing password. Please try again.', 'danger');
+                $('#changePasswordBtn').prop('disabled', false).html('<i class="fas fa-save"></i> Change Password');
+            }
+        });
+    });
+</script>
+}

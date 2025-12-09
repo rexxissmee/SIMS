@@ -1,0 +1,293 @@
+@model List<SIMS.Models.Subject>
+@{
+    ViewData["Title"] = "Manage Subjects";
+}
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="fas fa-graduation-cap"></i> Subjects List</h5>
+                <div class="search-box">
+                    <i class="fas fa-search search-icon"></i>
+                    <input type="text" id="subjectSearchInput" class="form-control search-input" placeholder="Search subjects...">
+                </div>
+            </div>
+
+            <div class="card-body">
+                @if (Model.Any())
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover" id="subjectsTable">
+                            <thead>
+                                <tr>
+                                    <th>No.</th>
+                                    <th>Subject Code</th>
+                                    <th>Subject Name</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @{ int counter = 1; }
+                                @foreach (var subject in Model)
+                                {
+                                    <tr style="cursor: pointer;" onclick="editSubject(@subject.SubjectId)" data-subject-id="@subject.SubjectId">
+                                        <td>@counter</td>
+                                        <td>
+                                            <span class="badge bg-primary">@subject.Code</span>
+                                        </td>
+                                        <td>
+                                            <strong>@subject.Name</strong>
+                                        </td>
+                                        <td onclick="event.stopPropagation()">
+                                            <button class="btn btn-link text-primary p-0 me-2" title="Edit" onclick="editSubject(@subject.SubjectId)">
+                                                <i class="fas fa-edit"></i>
+                                            </button>
+                                            <button class="btn btn-link text-danger p-0" title="Delete" onclick="deleteSubject(@subject.SubjectId, '@subject.Name')">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                    counter++;
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    @Html.Partial("_Pagination")
+                }
+                else
+                {
+                    <div class="text-center py-4">
+                        <i class="fas fa-book-open text-muted" style="font-size: 3rem;"></i>
+                        <p class="text-muted mt-3">No subjects found. Create your first subject!</p>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-plus"></i> Add New Subject</h5>
+            </div>
+            <div class="card-body">
+                <form asp-action="CreateSubject" method="post">
+                    <div class="form-group">
+                        <label class="form-label">
+                            <i class="fas fa-code"></i> Subject Code
+                        </label>
+                        <input name="Code" class="form-control" placeholder="e.g., CS101" required />
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="form-label">
+                            <i class="fas fa-book-open"></i> Subject Name
+                        </label>
+                        <input name="Name" class="form-control" placeholder="Enter subject name" required />
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-plus"></i> Add Subject
+                    </button>
+                </form>
+            </div>
+        </div>
+        
+        <div class="card mt-3">
+            <div class="card-header">
+                <h6><i class="fas fa-info-circle"></i> Subject Statistics</h6>
+            </div>
+            <div class="card-body text-center">
+                <h4 class="text-primary">@Model.Count()</h4>
+                <p class="text-muted mb-0">Total Subjects</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Subject Modal -->
+<div class="modal fade" id="editSubjectModal" tabindex="-1" aria-labelledby="editSubjectModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="editSubjectModalLabel"><i class="fas fa-edit"></i> Edit Subject</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="editSubjectForm" method="post" asp-action="EditSubject">
+                <div class="modal-body">
+                    <input type="hidden" id="editSubjectId" name="id" />
+                    <div class="form-group mb-3">
+                        <label class="form-label">
+                            <i class="fas fa-code"></i> Subject Code
+                        </label>
+                        <input id="editSubjectCode" name="code" class="form-control" placeholder="e.g., CS101" required />
+                    </div>
+                    <div class="form-group mb-3">
+                        <label class="form-label">
+                            <i class="fas fa-book-open"></i> Subject Name
+                        </label>
+                        <input id="editSubjectName" name="name" class="form-control" placeholder="Enter subject name" required />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Update Subject</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Subject Modal -->
+<div class="modal fade" id="deleteSubjectModal" tabindex="-1" aria-labelledby="deleteSubjectModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="deleteSubjectModalLabel"><i class="fas fa-trash"></i> Delete Subject</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to delete the subject "<strong id="deleteSubjectName"></strong>"?</p>
+                <p class="text-danger">This action cannot be undone.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" onclick="confirmDeleteSubject()">
+                    <i class="fas fa-trash"></i> Delete Subject
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<input type="hidden" id="deleteSubjectId" />
+
+@section Scripts {
+    <script>
+        // Toast notifications
+        function showToast(message, type = 'info') {
+            var toastHtml = `
+                <div class="toast align-items-center text-white bg-${type} border-0" role="alert">
+                    <div class="d-flex">
+                        <div class="toast-body">
+                            ${message}
+                        </div>
+                        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+                    </div>
+                </div>
+            `;
+            
+            // Create toast container if it doesn't exist
+            if (!$('#toast-container').length) {
+                $('body').append('<div id="toast-container" class="toast-container position-fixed bottom-0 end-0 p-3"></div>');
+            }
+            
+            var $toast = $(toastHtml);
+            $('#toast-container').append($toast);
+            
+            var toast = new bootstrap.Toast($toast[0]);
+            toast.show();
+            
+            // Remove from DOM after hide
+            $toast.on('hidden.bs.toast', function() {
+                $(this).remove();
+            });
+        }
+
+        function editSubject(subjectId) {
+            $.ajax({
+                url: '@Url.Action("GetSubject", "Admin")',
+                type: 'GET',
+                data: { id: subjectId },
+                success: function(subject) {
+                    document.getElementById('editSubjectId').value = subject.subjectId;
+                    document.getElementById('editSubjectCode').value = subject.code;
+                    document.getElementById('editSubjectName').value = subject.name;
+                    new bootstrap.Modal(document.getElementById('editSubjectModal')).show();
+                },
+                error: function() {
+                    showToast('Error loading subject data.', 'danger');
+                }
+            });
+        }
+
+        function deleteSubject(id, name) {
+            document.getElementById('deleteSubjectId').value = id;
+            document.getElementById('deleteSubjectName').textContent = name;
+            new bootstrap.Modal(document.getElementById('deleteSubjectModal')).show();
+        }
+
+        function confirmDeleteSubject() {
+            const id = document.getElementById('deleteSubjectId').value;
+            if (!id) return;
+
+            const formData = new FormData();
+            formData.append('id', id);
+
+            fetch('@Url.Action("DeleteSubjectAjax", "Admin")', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    $('#deleteSubjectModal').modal('hide');
+                    showToast(data.message, 'success');
+                    
+                    // Remove the table row
+                    const row = document.querySelector(`tr[data-subject-id="${id}"]`);
+                    if (row) {
+                        row.remove();
+                        
+                        // Check if table is empty
+                        const tbody = document.querySelector('tbody');
+                        if (tbody.children.length === 0) {
+                            location.reload(); // Reload to show empty state
+                        }
+                    }
+                } else {
+                    showToast(data.message, 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showToast('An error occurred while deleting the subject.', 'error');
+            });
+        }
+
+// Search Subjects Function
+$('#subjectSearchInput').on('keyup', function() {
+    const searchValue = $(this).val().toLowerCase();
+    
+    $('#subjectsTable tbody tr').each(function() {
+        const row = $(this);
+        // Skip the "no subjects found" message row
+        if (row.attr('id') === 'noResultsMessage') return;
+        
+        const text = row.text().toLowerCase();
+        
+        if (text.includes(searchValue)) {
+            row.show();
+        } else {
+            row.hide();
+        }
+    });
+    
+    // Show message if no results
+    const visibleRows = $('#subjectsTable tbody tr:visible').not('#noResultsMessage').length;
+    if (visibleRows === 0 && searchValue !== '') {
+        if ($('#noResultsMessage').length === 0) {
+            $('#subjectsTable tbody').append(
+                '<tr id="noResultsMessage"><td colspan="4" class="text-center text-muted py-4">' +
+                '<i class="fas fa-search" style="font-size: 2rem;"></i>' +
+                '<p class="mt-2">No subjects found matching your search.</p>' +
+                '</td></tr>'
+            );
+        }
+    } else {
+        $('#noResultsMessage').remove();
+    }
+});
+    </script>
+}
