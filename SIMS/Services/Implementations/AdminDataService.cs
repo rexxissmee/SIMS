@@ -140,7 +140,8 @@ namespace SIMS.Services.Implementations
                 studentId = studentCourse.StudentId,
                 courseId = studentCourse.CourseId,
                 studentName = studentName,
-                courseName = courseName
+                courseName = courseName,
+                grade = studentCourse.Grade
             };
         }
 
@@ -168,7 +169,8 @@ namespace SIMS.Services.Implementations
                     email = sc.Student.User.Email ?? string.Empty,
                     studentCode = sc.Student.User.StudentCode ?? string.Empty,
                     avatar = sc.Student.User.Avatar ?? string.Empty,
-                    enrollmentDate = sc.EnrollmentDate
+                    enrollmentDate = sc.EnrollmentDate,
+                    grade = sc.Grade
                 })
                 .OrderBy(s => s.name)
                 .ToList();

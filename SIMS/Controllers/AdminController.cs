@@ -11,6 +11,7 @@ using CsvHelper.Configuration;
 using CsvHelper.Configuration.Attributes;
 using OfficeOpenXml;
 using System.Globalization;
+using System.Collections.Generic;
 using SIMS.Services.Interfaces;
 
 namespace SIMS.Controllers
@@ -536,9 +537,9 @@ namespace SIMS.Controllers
         }
 
         // Manage Users
-        public async Task<IActionResult> ManageUsers(int page = 1, int pageSize = 10)
+        public async Task<IActionResult> ManageUsers(int page = 1, int pageSize = 10, string? roleFilter = null, string sortBy = "name", string sortDirection = "asc")
         {
-            var viewModel = await _adminViewService.GetManageUsersDataAsync(page, pageSize);
+            var viewModel = await _adminViewService.GetManageUsersDataAsync(page, pageSize, roleFilter, sortBy, sortDirection);
 
             ViewBag.Roles = viewModel.Roles;
             ViewBag.Departments = viewModel.Departments;
@@ -549,8 +550,14 @@ namespace SIMS.Controllers
             ViewBag.PageSize = viewModel.PageSize;
             ViewBag.Action = "ManageUsers";
             ViewBag.Controller = "Admin";
+            ViewBag.RouteValues = new Dictionary<string, object>
+            {
+                ["roleFilter"] = viewModel.RoleFilter ?? string.Empty,
+                ["sortBy"] = viewModel.SortBy,
+                ["sortDirection"] = viewModel.SortDirection
+            };
 
-            return View(viewModel.Users);
+            return View(viewModel);
         }
 
         [HttpPost]

@@ -81,6 +81,9 @@ namespace SIMS.Models
         [Required]
         public DateTime EnrollmentDate { get; set; }
 
+        [Range(0, 100)]
+        public decimal? Grade { get; set; }
+
         public virtual Student Student { get; set; } = null!;
         public virtual Course Course { get; set; } = null!;
     }

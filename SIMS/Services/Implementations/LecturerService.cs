@@ -48,7 +48,7 @@ namespace SIMS.Services.Implementations
             return courseViewModels;
         }
 
-        public async Task<(Course? Course, List<Student>? Students)> GetCourseStudentsAsync(string userId, int courseId)
+        public async Task<(Course? Course, List<StudentCourse>? Enrollments)> GetCourseStudentsAsync(string userId, int courseId)
         {
             var lecturer = await _context.Lecturers.FirstOrDefaultAsync(l => l.UserId == userId);
             if (lecturer == null)
@@ -64,16 +64,16 @@ namespace SIMS.Services.Implementations
             if (course == null)
                 return (null, null);
 
-            var students = await _context.StudentCourses
+            var enrollments = await _context.StudentCourses
                 .Where(sc => sc.CourseId == courseId)
                 .Include(sc => sc.Student)
                 .ThenInclude(s => s.User)
                 .Include(sc => sc.Student)
                 .ThenInclude(s => s.Major)
-                .Select(sc => sc.Student)
+                .OrderBy(sc => sc.Student.User.Name)
                 .ToListAsync();
 
-            return (course, students);
+            return (course, enrollments);
         }
 
         public async Task<(User? User, Lecturer? Lecturer)> GetLecturerProfileAsync(string userId)
@@ -87,6 +87,38 @@ namespace SIMS.Services.Implementations
                 .FirstOrDefaultAsync(l => l.UserId == userId);
 
             return (user, lecturer);
+        }
+
+        public async Task<(bool Success, string Message)> UpdateStudentGradeAsync(string userId, int courseId, int studentId, decimal? grade)
+        {
+            var lecturer = await _context.Lecturers.FirstOrDefaultAsync(l => l.UserId == userId);
+            if (lecturer == null)
+            {
+                return (false, "Lecturer profile not found.");
+            }
+
+            var course = await _context.Courses.FirstOrDefaultAsync(c => c.CourseId == courseId && c.LecturerId == lecturer.LecturerId);
+            if (course == null)
+            {
+                return (false, "You don't have permission to update grades for this course.");
+            }
+
+            var enrollment = await _context.StudentCourses
+                .Include(sc => sc.Student)
+                .ThenInclude(s => s.User)
+                .FirstOrDefaultAsync(sc => sc.CourseId == courseId && sc.StudentId == studentId);
+
+            if (enrollment == null)
+            {
+                return (false, "Student is not enrolled in this course.");
+            }
+
+            enrollment.Grade = grade;
+            await _context.SaveChangesAsync();
+
+            return (true, grade.HasValue
+                ? $"Updated grade for {enrollment.Student?.User?.Name ?? "student"} to {grade.Value:0.##}."
+                : $"Cleared grade for {enrollment.Student?.User?.Name ?? "student"}.");
         }
     }
 }

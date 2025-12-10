@@ -6,6 +6,7 @@ namespace SIMS.Services.Interfaces
     public interface IImportExportService
     {
         Task<ImportResult> ImportUsersAsync(IFormFile file, bool skipDuplicates = true);
+        Task<ImportResult> ImportCourseGradesAsync(int courseId, IFormFile file, string lecturerUserId);
     }
 
     public class ImportResult

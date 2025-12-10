@@ -5,6 +5,7 @@ using SIMS.Models;
 using SIMS.Services;
 using SIMS.Services.Interfaces;
 using SIMS.Services.Implementations;
+using System.Linq;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -95,6 +96,7 @@ using (var scope = app.Services.CreateScope())
 
     // Create sample users for testing
     await CreateSampleUsers(userManager, context);
+    await EnsureGradeImportDemoData(context, userManager);
 }
 
 static async Task CreateSampleUsers(UserManager<User> userManager, ApplicationDbContext context)
@@ -183,6 +185,117 @@ static async Task CreateSampleUsers(UserManager<User> userManager, ApplicationDb
                 MajorId = 1 // Software Engineering
             };
             context.Students.Add(studentRecord);
+        }
+    }
+
+    await context.SaveChangesAsync();
+}
+
+static async Task EnsureGradeImportDemoData(ApplicationDbContext context, UserManager<User> userManager)
+{
+    var lecturerUser = await userManager.FindByEmailAsync("johndoe321@melbourne.edu");
+    if (lecturerUser == null)
+        return;
+
+    var lecturer = await context.Lecturers.FirstOrDefaultAsync(l => l.UserId == lecturerUser.Id);
+    if (lecturer == null)
+    {
+        lecturer = new Lecturer
+        {
+            UserId = lecturerUser.Id,
+            DepartmentId = 1
+        };
+        context.Lecturers.Add(lecturer);
+        await context.SaveChangesAsync();
+    }
+
+    var subjectId = await context.Subjects.Select(s => s.SubjectId).FirstAsync();
+    var semesterId = await context.Semesters.Select(s => s.SemesterId).FirstAsync();
+    var majorId = await context.Majors.Select(m => m.MajorId).FirstAsync();
+
+    var course = await context.Courses.FirstOrDefaultAsync(c => c.CourseName == "Grade Import Demo Course");
+    if (course == null)
+    {
+        course = new Course
+        {
+            CourseName = "Grade Import Demo Course",
+            SubjectId = subjectId,
+            SemesterId = semesterId,
+            MajorId = majorId,
+            LecturerId = lecturer.LecturerId
+        };
+
+        context.Courses.Add(course);
+        await context.SaveChangesAsync();
+    }
+
+    var studentSeeds = new (string Name, string Email, string Code)[]
+    {
+        ("Hieu Do","hieudogradedemo001@melbourne.edu","GRD001"),
+        ("Son Vo","sonvogradedemo002@melbourne.edu","GRD002"),
+        ("An Ly","anlygradedemo003@melbourne.edu","GRD003"),
+        ("Thanh Ly","thanhlygradedemo004@melbourne.edu","GRD004"),
+        ("Tien Do","tiendogradedemo005@melbourne.edu","GRD005"),
+        ("Diem Phan","diemphangradedemo006@melbourne.edu","GRD006"),
+        ("Ha Do","hadogradedemo007@melbourne.edu","GRD007"),
+        ("Yen Dang","yendanggradedemo008@melbourne.edu","GRD008"),
+        ("Lan Bui","lanbuigradedemo009@melbourne.edu","GRD009"),
+        ("Diem Vu","diemvugradedemo010@melbourne.edu","GRD010")
+    };
+
+    foreach (var seed in studentSeeds)
+    {
+        var user = await userManager.FindByEmailAsync(seed.Email);
+        if (user == null)
+        {
+            user = new User
+            {
+                UserName = seed.Email,
+                Email = seed.Email,
+                Name = seed.Name,
+                StudentCode = seed.Code,
+                Role = "Student",
+                EmailConfirmed = true
+            };
+
+            var createResult = await userManager.CreateAsync(user, "Student123!");
+            if (!createResult.Succeeded)
+            {
+                continue;
+            }
+
+            await userManager.AddToRoleAsync(user, "Student");
+        }
+        else if (string.IsNullOrWhiteSpace(user.StudentCode))
+        {
+            user.StudentCode = seed.Code;
+            await userManager.UpdateAsync(user);
+        }
+
+        var student = await context.Students.FirstOrDefaultAsync(s => s.UserId == user.Id);
+        if (student == null)
+        {
+            student = new Student
+            {
+                UserId = user.Id,
+                MajorId = majorId
+            };
+
+            context.Students.Add(student);
+            await context.SaveChangesAsync();
+        }
+
+        var alreadyAssigned = await context.StudentCourses.AnyAsync(sc =>
+            sc.StudentId == student.StudentId && sc.CourseId == course.CourseId);
+
+        if (!alreadyAssigned)
+        {
+            context.StudentCourses.Add(new StudentCourse
+            {
+                StudentId = student.StudentId,
+                CourseId = course.CourseId,
+                EnrollmentDate = DateTime.UtcNow
+            });
         }
     }
 

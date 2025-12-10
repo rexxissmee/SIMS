@@ -40,7 +40,7 @@ namespace SIMS.Services.Implementations
             return courses;
         }
 
-        public async Task<(Course? Course, List<Student>? EnrolledStudents)> GetCourseDetailsAsync(string userId, int courseId)
+        public async Task<(Course? Course, List<StudentCourse>? Enrollments)> GetCourseDetailsAsync(string userId, int courseId)
         {
             var student = await _context.Students.FirstOrDefaultAsync(s => s.UserId == userId);
             if (student == null)
@@ -66,16 +66,15 @@ namespace SIMS.Services.Implementations
                 return (null, null);
 
             // Get enrolled students
-            var enrolledStudents = await _context.StudentCourses
+            var enrollments = await _context.StudentCourses
                 .Where(sc => sc.CourseId == courseId)
                 .Include(sc => sc.Student)
                     .ThenInclude(s => s.User)
                 .Include(sc => sc.Student)
                     .ThenInclude(s => s.Major)
-                .Select(sc => sc.Student)
                 .ToListAsync();
 
-            return (course, enrolledStudents);
+            return (course, enrollments);
         }
 
         public async Task<(User? User, Student? Student)> GetStudentProfileAsync(string userId)

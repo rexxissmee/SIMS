@@ -14,14 +14,39 @@ namespace SIMS.Services.Implementations
             _context = context;
         }
 
-        public async Task<ManageUsersViewModel> GetManageUsersDataAsync(int page, int pageSize)
+        public async Task<ManageUsersViewModel> GetManageUsersDataAsync(int page, int pageSize, string? roleFilter = null, string sortBy = "name", string sortDirection = "asc")
         {
-            var users = await _context.Users
+            page = Math.Max(1, page);
+            pageSize = Math.Max(1, pageSize);
+
+            var query = _context.Users
                 .Include(u => u.Student)
                 .Include(u => u.Lecturer)
+                .AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(roleFilter))
+            {
+                var normalizedRole = roleFilter.Trim().ToLower();
+                query = query.Where(u => u.Role.ToLower() == normalizedRole);
+            }
+
+            var normalizedSortBy = string.IsNullOrWhiteSpace(sortBy) ? "name" : sortBy.Trim().ToLower();
+            var sortDescending = string.Equals(sortDirection, "desc", StringComparison.OrdinalIgnoreCase);
+
+            query = normalizedSortBy switch
+            {
+                "email" => sortDescending ? query.OrderByDescending(u => u.Email) : query.OrderBy(u => u.Email),
+                "role" => sortDescending ? query.OrderByDescending(u => u.Role) : query.OrderBy(u => u.Role),
+                "studentcode" => sortDescending ? query.OrderByDescending(u => u.StudentCode) : query.OrderBy(u => u.StudentCode),
+                "dateofbirth" => sortDescending ? query.OrderByDescending(u => u.DateOfBirth) : query.OrderBy(u => u.DateOfBirth),
+                _ => sortDescending ? query.OrderByDescending(u => u.Name) : query.OrderBy(u => u.Name)
+            };
+
+            var totalUsers = await query.CountAsync();
+            var pagedUsers = await query
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
                 .ToListAsync();
-            var totalUsers = users.Count;
-            var pagedUsers = users.Skip((page - 1) * pageSize).Take(pageSize).ToList();
 
             var roles = await _context.Roles.ToListAsync();
             var departments = await _context.Departments.ToListAsync();
@@ -35,7 +60,10 @@ namespace SIMS.Services.Implementations
                 Majors = majors,
                 CurrentPage = page,
                 TotalPages = (int)Math.Ceiling((double)totalUsers / pageSize),
-                PageSize = pageSize
+                PageSize = pageSize,
+                RoleFilter = roleFilter,
+                SortBy = normalizedSortBy,
+                SortDirection = sortDescending ? "desc" : "asc"
             };
         }
 

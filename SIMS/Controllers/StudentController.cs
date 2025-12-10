@@ -38,9 +38,9 @@ namespace SIMS.Controllers
                 return Forbid();
             }
 
-            var (course, enrolledStudents) = await _studentService.GetCourseDetailsAsync(user.Id, courseId);
+            var (course, enrollments) = await _studentService.GetCourseDetailsAsync(user.Id, courseId);
 
-            if (course == null || enrolledStudents == null)
+            if (course == null || enrollments == null)
             {
                 TempData["Error"] = "You are not enrolled in this course.";
                 return RedirectToAction("MyCourses");
@@ -59,8 +59,8 @@ namespace SIMS.Controllers
                 }
             }
 
-            var totalStudents = enrolledStudents.Count;
-            var pagedStudents = enrolledStudents.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+            var totalStudents = enrollments.Count;
+            var pagedStudents = enrollments.Skip((page - 1) * pageSize).Take(pageSize).ToList();
 
             ViewBag.Course = course;
             ViewBag.CurrentPage = page;
@@ -69,6 +69,7 @@ namespace SIMS.Controllers
             ViewBag.Action = "CourseDetails";
             ViewBag.Controller = "Student";
             ViewBag.RouteValues = new Dictionary<string, object> { { "courseId", courseId } };
+            ViewBag.CurrentStudentId = enrollments.FirstOrDefault(sc => sc.Student?.UserId == user.Id)?.StudentId;
 
             return View(pagedStudents);
         }

@@ -7,6 +7,7 @@ using OfficeOpenXml;
 using CsvHelper;
 using CsvHelper.Configuration;
 using System.Globalization;
+using System;
 using SIMS.Data;
 using SIMS.Models;
 using SIMS.Services.Interfaces;
@@ -77,29 +78,62 @@ namespace SIMS.Services.Implementations
                 var importedCount = 0;
                 var skippedCount = 0;
 
-                // Load majors for assignment
-                var majors = await _context.Majors.AsNoTracking().ToListAsync();
-                if (!majors.Any())
-                {
-                    result.Success = false;
-                    result.Message = "No majors found in database. Please create at least one major before importing students.";
-                    return result;
-                }
+                var requiresStudentMajor = users.Any(u => string.Equals(u.Role, "student", StringComparison.OrdinalIgnoreCase));
+                var requiresLecturerDepartment = users.Any(u => string.Equals(u.Role, "lecturer", StringComparison.OrdinalIgnoreCase));
 
-                var defaultMajor = majors.First();
+                Major? defaultMajor = null;
                 var majorLookup = new Dictionary<string, Major>(StringComparer.OrdinalIgnoreCase);
-                foreach (var major in majors)
+                if (requiresStudentMajor)
                 {
-                    if (!string.IsNullOrWhiteSpace(major.Name))
+                    var majors = await _context.Majors.AsNoTracking().ToListAsync();
+                    if (!majors.Any())
                     {
-                        majorLookup[major.Name.Trim()] = major;
+                        result.Success = false;
+                        result.Message = "No majors found in database. Please create at least one major before importing students.";
+                        return result;
                     }
+
+                    defaultMajor = majors.First();
+                    foreach (var major in majors)
+                    {
+                        if (!string.IsNullOrWhiteSpace(major.Name))
+                        {
+                            majorLookup[major.Name.Trim()] = major;
+                        }
+                    }
+
+                    _logger.LogInformation($"Using default major: {defaultMajor.Name} (ID: {defaultMajor.MajorId})");
                 }
 
-                _logger.LogInformation($"Using default major: {defaultMajor.Name} (ID: {defaultMajor.MajorId})");
-
-                foreach (var userData in users)
+                Department? defaultDepartment = null;
+                var departmentLookup = new Dictionary<string, Department>(StringComparer.OrdinalIgnoreCase);
+                if (requiresLecturerDepartment)
                 {
+                    var departments = await _context.Departments.AsNoTracking().ToListAsync();
+                    if (!departments.Any())
+                    {
+                        result.Success = false;
+                        result.Message = "No departments found in database. Please create at least one department before importing lecturers.";
+                        return result;
+                    }
+
+                    defaultDepartment = departments.First();
+                    foreach (var department in departments)
+                    {
+                        if (!string.IsNullOrWhiteSpace(department.Name))
+                        {
+                            departmentLookup[department.Name.Trim()] = department;
+                        }
+                    }
+
+                    _logger.LogInformation($"Using default department: {defaultDepartment.Name} (ID: {defaultDepartment.DepartmentId})");
+                }
+
+                for (int i = 0; i < users.Count; i++)
+                {
+                    var userData = users[i];
+                    var rowNumber = i + 2;
+
                     try
                     {
                         // Validate required fields
@@ -108,7 +142,7 @@ namespace SIMS.Services.Implementations
                             string.IsNullOrWhiteSpace(userData.Password) ||
                             string.IsNullOrWhiteSpace(userData.Role))
                         {
-                            result.Errors.Add($"Row {users.IndexOf(userData) + 2}: Missing required fields (Name, Email, Password, Role)");
+                            result.Errors.Add($"Row {rowNumber}: Missing required fields (Name, Email, Password, Role)");
                             _logger.LogWarning($"Skipping user {userData.Email}: Missing required fields");
                             continue;
                         }
@@ -128,7 +162,7 @@ namespace SIMS.Services.Implementations
                         var validRoles = new[] { "admin", "lecturer", "student" };
                         if (!validRoles.Contains(userData.Role.ToLower()))
                         {
-                            result.Errors.Add($"Row {users.IndexOf(userData) + 2}: Invalid role '{userData.Role}'. Must be Admin, Lecturer, or Student");
+                            result.Errors.Add($"Row {rowNumber}: Invalid role '{userData.Role}'. Must be Admin, Lecturer, or Student");
                             _logger.LogWarning($"Skipping user {userData.Email}: Invalid role '{userData.Role}'");
                             continue;
                         }
@@ -160,7 +194,7 @@ namespace SIMS.Services.Implementations
                             switch (userData.Role.ToLower())
                             {
                                 case "student":
-                                    var targetMajor = defaultMajor;
+                                    var targetMajor = defaultMajor!;
                                     if (!string.IsNullOrWhiteSpace(userData.MajorName))
                                     {
                                         var majorKey = userData.MajorName.Trim();
@@ -171,8 +205,8 @@ namespace SIMS.Services.Implementations
                                         }
                                         else
                                         {
-                                            result.Errors.Add($"Row {users.IndexOf(userData) + 2}: Major '{userData.MajorName}' not found. Using default major '{defaultMajor.Name}'.");
-                                            _logger.LogWarning($"Major '{userData.MajorName}' not found. Falling back to default major '{defaultMajor.Name}' for user {userData.Email}");
+                                            result.Errors.Add($"Row {rowNumber}: Major '{userData.MajorName}' not found. Using default major '{defaultMajor!.Name}'.");
+                                            _logger.LogWarning($"Major '{userData.MajorName}' not found. Falling back to default major '{defaultMajor!.Name}' for user {userData.Email}");
                                         }
                                     }
 
@@ -181,9 +215,25 @@ namespace SIMS.Services.Implementations
                                     _logger.LogInformation($"Created student record for {userData.Email} in major {targetMajor.Name}");
                                     break;
                                 case "lecturer":
-                                    var lecturer = new Lecturer { UserId = user.Id };
+                                    var targetDepartment = defaultDepartment!;
+                                    if (!string.IsNullOrWhiteSpace(userData.DepartmentName))
+                                    {
+                                        var departmentKey = userData.DepartmentName.Trim();
+                                        if (departmentLookup.TryGetValue(departmentKey, out var matchedDepartment))
+                                        {
+                                            targetDepartment = matchedDepartment;
+                                            _logger.LogInformation($"Matched department '{userData.DepartmentName}' to ID {targetDepartment.DepartmentId}");
+                                        }
+                                        else
+                                        {
+                                            result.Errors.Add($"Row {rowNumber}: Department '{userData.DepartmentName}' not found. Using default department '{defaultDepartment!.Name}'.");
+                                            _logger.LogWarning($"Department '{userData.DepartmentName}' not found. Falling back to default department '{defaultDepartment!.Name}' for user {userData.Email}");
+                                        }
+                                    }
+
+                                    var lecturer = new Lecturer { UserId = user.Id, DepartmentId = targetDepartment.DepartmentId };
                                     _context.Lecturers.Add(lecturer);
-                                    _logger.LogInformation($"Created lecturer record for {userData.Email}");
+                                    _logger.LogInformation($"Created lecturer record for {userData.Email} in department {targetDepartment.Name}");
                                     break;
                                 case "admin":
                                     var admin = new Admin { UserId = user.Id };
@@ -199,13 +249,13 @@ namespace SIMS.Services.Implementations
                         else
                         {
                             var errorMsg = string.Join(", ", createResult.Errors.Select(e => e.Description));
-                            result.Errors.Add($"Row {users.IndexOf(userData) + 2}: {errorMsg}");
+                            result.Errors.Add($"Row {rowNumber}: {errorMsg}");
                             _logger.LogWarning($"Failed to create user {userData.Email}: {errorMsg}");
                         }
                     }
                     catch (Exception ex)
                     {
-                        result.Errors.Add($"Row {users.IndexOf(userData) + 2}: {ex.Message}");
+                        result.Errors.Add($"Row {rowNumber}: {ex.Message}");
                     }
                 }
 
@@ -228,6 +278,138 @@ namespace SIMS.Services.Implementations
                 result.Success = false;
                 result.Message = "Error processing file: " + ex.Message;
             }
+
+            return result;
+        }
+
+        public async Task<ImportResult> ImportCourseGradesAsync(int courseId, IFormFile file, string lecturerUserId)
+        {
+            var result = new ImportResult();
+
+            if (file == null || file.Length == 0)
+            {
+                result.Success = false;
+                result.Message = "Please select a CSV or Excel file to import.";
+                return result;
+            }
+
+            var fileExtension = Path.GetExtension(file.FileName).ToLowerInvariant();
+            if (fileExtension != ".csv" && fileExtension != ".xlsx" && fileExtension != ".xls")
+            {
+                result.Success = false;
+                result.Message = "Only CSV or Excel files are supported for grade imports.";
+                return result;
+            }
+
+            var lecturer = await _context.Lecturers.FirstOrDefaultAsync(l => l.UserId == lecturerUserId);
+            if (lecturer == null)
+            {
+                result.Success = false;
+                result.Message = "Lecturer record not found.";
+                return result;
+            }
+
+            var course = await _context.Courses.FirstOrDefaultAsync(c => c.CourseId == courseId);
+            if (course == null)
+            {
+                result.Success = false;
+                result.Message = "Course not found.";
+                return result;
+            }
+
+            if (course.LecturerId != lecturer.LecturerId)
+            {
+                result.Success = false;
+                result.Message = "You are not allowed to import grades for this course.";
+                return result;
+            }
+
+            List<GradeImportModel> gradeRows;
+            try
+            {
+                gradeRows = fileExtension == ".csv"
+                    ? await ParseGradeCsvFile(file)
+                    : ParseGradeExcelFile(file);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to parse grade file {FileName} for course {CourseId}", file.FileName, courseId);
+                result.Success = false;
+                result.Message = "Unable to read grade file. Please verify the format and try again.";
+                return result;
+            }
+
+            if (!gradeRows.Any())
+            {
+                result.Success = false;
+                result.Message = "No grade rows were found in the file.";
+                return result;
+            }
+
+            var enrollments = await _context.StudentCourses
+                .Where(sc => sc.CourseId == courseId)
+                .Include(sc => sc.Student)
+                    .ThenInclude(s => s.User)
+                .ToListAsync();
+
+            if (!enrollments.Any())
+            {
+                result.Success = false;
+                result.Message = "There are no students enrolled in this course.";
+                return result;
+            }
+
+            var enrollmentLookup = enrollments
+                .Where(e => e.Student?.User?.StudentCode != null)
+                .GroupBy(e => NormalizeStudentCode(e.Student!.User!.StudentCode!))
+                .ToDictionary(g => g.Key, g => g.First());
+
+            var updatedCount = 0;
+            var skippedCount = 0;
+
+            for (int i = 0; i < gradeRows.Count; i++)
+            {
+                var rowNumber = i + 2; // Skip header row
+                var row = gradeRows[i];
+                var studentCode = row.StudentCode?.Trim();
+
+                if (string.IsNullOrWhiteSpace(studentCode))
+                {
+                    result.Errors.Add($"Row {rowNumber}: Missing student code.");
+                    skippedCount++;
+                    continue;
+                }
+
+                if (!TryNormalizeGrade(row.GradeValue, out var gradeValue, out var gradeError))
+                {
+                    result.Errors.Add($"Row {rowNumber}: {gradeError}");
+                    skippedCount++;
+                    continue;
+                }
+
+                var lookupKey = NormalizeStudentCode(studentCode);
+                if (!enrollmentLookup.TryGetValue(lookupKey, out var enrollment))
+                {
+                    result.Errors.Add($"Row {rowNumber}: Student code '{studentCode}' is not enrolled in this course.");
+                    skippedCount++;
+                    continue;
+                }
+
+                enrollment.Grade = gradeValue;
+                updatedCount++;
+            }
+
+            if (updatedCount > 0)
+            {
+                await _context.SaveChangesAsync();
+            }
+
+            result.Success = updatedCount > 0;
+            result.ImportedCount = updatedCount;
+            result.SkippedCount = skippedCount;
+            result.Message = updatedCount > 0
+                ? $"Updated grades for {updatedCount} students. Skipped {skippedCount} rows."
+                : "No grades were updated.";
 
             return result;
         }
@@ -282,7 +464,8 @@ namespace SIMS.Services.Implementations
                     Phone = worksheet.Cells[row, 7].Text?.Trim(),
                     Gender = worksheet.Cells[row, 8].Text?.Trim(),
                     Address = worksheet.Cells[row, 9].Text?.Trim(),
-                    MajorName = worksheet.Cells[row, 10].Text?.Trim()
+                    MajorName = worksheet.Cells[row, 10].Text?.Trim(),
+                    DepartmentName = worksheet.Cells[row, 11].Text?.Trim()
                 };
 
                 users.Add(user);
@@ -300,6 +483,86 @@ namespace SIMS.Services.Implementations
                 return date;
 
             return null;
+        }
+
+        private async Task<List<GradeImportModel>> ParseGradeCsvFile(IFormFile file)
+        {
+            var grades = new List<GradeImportModel>();
+
+            using var reader = new StreamReader(file.OpenReadStream());
+            using var csv = new CsvReader(reader, new CsvConfiguration(CultureInfo.InvariantCulture)
+            {
+                HeaderValidated = null,
+                MissingFieldFound = null,
+                PrepareHeaderForMatch = args => args.Header?.Trim()
+            });
+
+            await foreach (var record in csv.GetRecordsAsync<GradeImportModel>())
+            {
+                grades.Add(record);
+            }
+
+            return grades;
+        }
+
+        private List<GradeImportModel> ParseGradeExcelFile(IFormFile file)
+        {
+            var grades = new List<GradeImportModel>();
+
+            ExcelPackage.LicenseContext = LicenseContext.NonCommercial;
+            using var package = new ExcelPackage(file.OpenReadStream());
+            var worksheet = package.Workbook.Worksheets[0];
+
+            if (worksheet?.Dimension == null)
+            {
+                return grades;
+            }
+
+            for (int row = 2; row <= worksheet.Dimension.End.Row; row++)
+            {
+                grades.Add(new GradeImportModel
+                {
+                    StudentCode = worksheet.Cells[row, 1].Text?.Trim(),
+                    GradeValue = worksheet.Cells[row, 2].Text?.Trim()
+                });
+            }
+
+            return grades;
+        }
+
+        private static bool TryNormalizeGrade(string? input, out decimal normalizedGrade, out string error)
+        {
+            normalizedGrade = 0;
+            error = string.Empty;
+
+            if (string.IsNullOrWhiteSpace(input))
+            {
+                error = "Grade value is required.";
+                return false;
+            }
+
+            var normalizedInput = input.Trim();
+            if (!(decimal.TryParse(normalizedInput, NumberStyles.Float, CultureInfo.InvariantCulture, out normalizedGrade)
+                || decimal.TryParse(normalizedInput, NumberStyles.Float, CultureInfo.CurrentCulture, out normalizedGrade)))
+            {
+                error = $"Unable to parse grade value '{input}'.";
+                return false;
+            }
+
+            normalizedGrade = Math.Round(normalizedGrade, 2, MidpointRounding.AwayFromZero);
+
+            if (normalizedGrade < 0 || normalizedGrade > 100)
+            {
+                error = $"Grade {normalizedGrade} must be between 0 and 100.";
+                return false;
+            }
+
+            return true;
+        }
+
+        private static string NormalizeStudentCode(string studentCode)
+        {
+            return studentCode.Trim().ToLowerInvariant();
         }
 
         private async Task InvalidateUserStatsCache()
@@ -331,5 +594,16 @@ namespace SIMS.Services.Implementations
         public string? Address { get; set; }
         [CsvHelper.Configuration.Attributes.Index(9)]
         public string? MajorName { get; set; }
+        [CsvHelper.Configuration.Attributes.Index(10)]
+        public string? DepartmentName { get; set; }
+    }
+
+    public class GradeImportModel
+    {
+        [CsvHelper.Configuration.Attributes.Name("StudentCode")]
+        public string? StudentCode { get; set; }
+
+        [CsvHelper.Configuration.Attributes.Name("Grade")]
+        public string? GradeValue { get; set; }
     }
 }

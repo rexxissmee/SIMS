@@ -1,7 +1,8 @@
-@model List<SIMS.Models.Student>
+@model List<SIMS.Models.StudentCourse>
 @{
     ViewData["Title"] = "Course Details";
     var course = ViewBag.Course as SIMS.Models.Course;
+    int? currentStudentId = ViewBag.CurrentStudentId as int?;
 }
 
 <!-- Breadcrumb Navigation -->
@@ -77,7 +78,10 @@
     <div class="col-12">
         <div class="card">
             <div class="card-header">
-                <h5><i class="fas fa-users"></i> Enrolled Students (@Model.Count())</h5>
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <h5 class="mb-0"><i class="fas fa-users"></i> Enrolled Students (@Model.Count())</h5>
+                    <small class="text-muted">Grades are set by lecturers. Students and admins can only view them.</small>
+                </div>
             </div>
             <div class="card-body">
                 @if (Model.Any())
@@ -90,33 +94,46 @@
                                     <th>Student Name</th>
                                     <th class="d-none d-lg-table-cell">Student Code</th>
                                     <th class="d-none d-lg-table-cell">Major</th>
+                                    <th class="text-center">Grade</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                @foreach (var student in Model)
+                                @foreach (var record in Model)
                                 {
+                                    var student = record.Student;
+                                    var isActiveRow = currentStudentId.HasValue && record.StudentId == currentStudentId.Value;
                                     <tr>
                                         <td data-label="Avatar" class="text-center">
-                                            @if (!string.IsNullOrEmpty(student.User.Avatar))
+                                            @if (!string.IsNullOrEmpty(student?.User?.Avatar))
                                             {
-                                                <img src="@student.User.Avatar" alt="Avatar" class="rounded-circle" width="40" height="40">
+                                                <img src="@student.User.Avatar" alt="Avatar" class="rounded-circle border @(isActiveRow ? "border-primary border-2" : string.Empty)" width="40" height="40">
                                             }
                                             else
                                             {
-                                                <i class="fas fa-user-circle text-primary" style="font-size: 2.5rem;"></i>
+                                                <i class="fas fa-user-circle @(isActiveRow ? "text-primary" : "text-muted")" style="font-size: 2.5rem;"></i>
                                             }
                                         </td>
                                         <td data-label="Student Name">
                                             <div class="d-flex align-items-center">
                                                 <div class="ms-2 ms-md-0">
-                                                    <strong>@student.User.Name</strong>
+                                                    <strong>@student?.User?.Name</strong>
                                                     <br class="d-md-none">
-                                                    <small class="text-muted d-md-none">@student.User.StudentCode</small>
+                                                    <small class="text-muted d-md-none">@student?.User?.StudentCode</small>
                                                 </div>
                                             </div>
                                         </td>
-                                        <td data-label="Student Code" class="d-none d-lg-table-cell">@student.User.StudentCode</td>
-                                        <td data-label="Major" class="d-none d-lg-table-cell">@student.Major.Name</td>
+                                        <td data-label="Student Code" class="d-none d-lg-table-cell">@student?.User?.StudentCode</td>
+                                        <td data-label="Major" class="d-none d-lg-table-cell">@student?.Major?.Name</td>
+                                        <td data-label="Grade" class="text-center">
+                                            @if (record.Grade.HasValue)
+                                            {
+                                                <span class="badge @(isActiveRow ? "bg-primary" : "bg-success") text-white fw-semibold">@record.Grade.Value.ToString("0.##")</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-secondary">Pending</span>
+                                            }
+                                        </td>
                                     </tr>
                                 }
                             </tbody>

@@ -42,6 +42,10 @@ namespace SIMS.Data
                 .HasForeignKey(sc => sc.CourseId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            builder.Entity<StudentCourse>()
+                .Property(sc => sc.Grade)
+                .HasPrecision(5, 2);
+
             // Configure Course relationships with NO ACTION to avoid cascade conflicts
             builder.Entity<Course>()
                 .HasOne(c => c.Major)

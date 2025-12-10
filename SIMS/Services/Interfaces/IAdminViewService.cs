@@ -5,7 +5,7 @@ namespace SIMS.Services.Interfaces
 {
     public interface IAdminViewService
     {
-        Task<ManageUsersViewModel> GetManageUsersDataAsync(int page, int pageSize);
+        Task<ManageUsersViewModel> GetManageUsersDataAsync(int page, int pageSize, string? roleFilter = null, string sortBy = "name", string sortDirection = "asc");
         Task<AssignStudentToCourseViewModel> GetAssignStudentToCourseDataAsync(int page, int pageSize);
         Task<ManageDepartmentsViewModel> GetManageDepartmentsDataAsync(int page, int pageSize);
         Task<ManageMajorsViewModel> GetManageMajorsDataAsync(int page, int pageSize);
@@ -23,6 +23,9 @@ namespace SIMS.Services.Interfaces
         public int CurrentPage { get; set; }
         public int TotalPages { get; set; }
         public int PageSize { get; set; }
+        public string? RoleFilter { get; set; }
+        public string SortBy { get; set; } = "name";
+        public string SortDirection { get; set; } = "asc";
     }
 
     public class AssignStudentToCourseViewModel

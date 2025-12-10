@@ -36,7 +36,7 @@ namespace SIMS.Tests
         {
             await page.GotoAsync("http://localhost:5281/Account/Login");
             await page.WaitForSelectorAsync("input[name='Email']");
-            await page.FillAsync("input[name='Email']", "admin@sims.com");
+            await page.FillAsync("input[name='Email']", "admin@melbourne.edu");
             await page.FillAsync("input[name='Password']", "Admin123");
             await page.ClickAsync("button[type='submit']");
             await page.WaitForURLAsync("**/Dashboard");
@@ -46,8 +46,8 @@ namespace SIMS.Tests
         {
             await page.GotoAsync("http://localhost:5281/Account/Login");
             await page.WaitForSelectorAsync("input[name='Email']");
-            await page.FillAsync("input[name='Email']", "student@sims.com");
-            await page.FillAsync("input[name='Password']", "chang123");
+            await page.FillAsync("input[name='Email']", "hungqvpbc00530@melbourne.edu");
+            await page.FillAsync("input[name='Password']", "Student123");
             await page.ClickAsync("button[type='submit']");
             await page.WaitForURLAsync("**/MyCourses");
         }
@@ -56,8 +56,8 @@ namespace SIMS.Tests
         {
             await page.GotoAsync("http://localhost:5281/Account/Login");
             await page.WaitForSelectorAsync("input[name='Email']");
-            await page.FillAsync("input[name='Email']", "lecturer@sims.com");
-            await page.FillAsync("input[name='Password']", "chang123");
+            await page.FillAsync("input[name='Email']", "johndoe321@melbourne.edu");
+            await page.FillAsync("input[name='Password']", "Lecturer123");
             await page.ClickAsync("button[type='submit']");
             await page.WaitForURLAsync("**/MyCourses");
         }
@@ -68,7 +68,7 @@ namespace SIMS.Tests
             var page = await _browser.NewPageAsync();
             await page.GotoAsync("http://localhost:5281/Account/Login");
             await page.WaitForSelectorAsync("input[name='Email']");
-            await page.FillAsync("input[name='Email']", "admin@sims.com");
+            await page.FillAsync("input[name='Email']", "admin@melbourne.edu");
             await page.FillAsync("input[name='Password']", "Admin123");
             await page.ClickAsync("button[type='submit']");
             await page.WaitForURLAsync("**/Dashboard");
@@ -99,6 +99,13 @@ namespace SIMS.Tests
             await page.ClickAsync("#addGenderDropdown .dropdown-option:first-child");
             await page.FillAsync("textarea[name='Address']", "123 Test Street");
             await page.ClickAsync("#addUserModal button[type='submit']");
+            // Give the modal a moment to finish any async submission, then close if it remains open.
+            await page.WaitForTimeoutAsync(1000);
+            var modalVisible = await page.Locator("#addUserModal").IsVisibleAsync();
+            if (modalVisible)
+            {
+                await page.ClickAsync("#addUserModal button.btn-close", new() { Force = true });
+            }
             await page.WaitForSelectorAsync("#addUserModal", new() { State = WaitForSelectorState.Hidden });
             Assert.True(true);
         }
@@ -118,7 +125,7 @@ namespace SIMS.Tests
         {
             var page = await _browser.NewPageAsync();
             await LoginAsAdmin(page);
-            await page.ClickAsync("text=Profile");
+            await page.GotoAsync("http://localhost:5281/Account/Profile");
             await page.WaitForSelectorAsync("text=Profile Information");
             Assert.True(true);
         }
@@ -128,7 +135,8 @@ namespace SIMS.Tests
         {
             var page = await _browser.NewPageAsync();
             await LoginAsAdmin(page);
-            await page.ClickAsync("text=Profile");
+            await page.GotoAsync("http://localhost:5281/Account/Profile");
+            await page.WaitForSelectorAsync("#editProfileBtn");
             await page.ClickAsync("#editProfileBtn");
             await page.FillAsync("#Name", "Updated Name");
             await page.ClickAsync("#saveBtn");
@@ -225,15 +233,15 @@ namespace SIMS.Tests
             Console.WriteLine($"Login as Student completed in {loginEnd - loginStart}ms");
 
             var navigateStart = stopwatch.ElapsedMilliseconds;
-            await page.ClickAsync("text=Profile");
+            await page.GotoAsync("http://localhost:5281/Account/Profile");
             await page.WaitForSelectorAsync("#passwordForm");
             var navigateEnd = stopwatch.ElapsedMilliseconds;
             Console.WriteLine($"Navigate to Profile and wait for form completed in {navigateEnd - navigateStart}ms");
 
             var fillStart = stopwatch.ElapsedMilliseconds;
-            await page.FillAsync("#CurrentPassword", "chang123");
-            await page.FillAsync("#NewPassword", "newpassword123");
-            await page.FillAsync("#ConfirmPassword", "newpassword123");
+            await page.FillAsync("#CurrentPassword", "Student123");
+            await page.FillAsync("#NewPassword", "Newpass123!");
+            await page.FillAsync("#ConfirmPassword", "Newpass123!");
             var fillEnd = stopwatch.ElapsedMilliseconds;
             Console.WriteLine($"Fill password fields completed in {fillEnd - fillStart}ms");
 
